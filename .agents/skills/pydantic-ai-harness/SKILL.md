@@ -50,7 +50,7 @@ APIs are subject to change between releases; breaking changes ship deprecation w
 | `FileSystem` | `pydantic_ai_harness.filesystem` (also top-level) | Read, write, edit, and search files under a root directory, with traversal prevention |
 | `Shell` | `pydantic_ai_harness.shell` (also top-level) | Run commands in a subprocess with allowlists, a default denylist, timeouts, and env masking |
 | `ManagedPrompt` | `pydantic_ai_harness.logfire` (also top-level) | Back an agent's instructions with a Logfire-managed prompt |
-| `SubAgents` | `pydantic_ai_harness.subagents` | Delegate subtasks to specialized child agents |
+| `SubAgents` | `pydantic_ai_harness.sub_agents` | Delegate subtasks to specialized child agents |
 | `DynamicWorkflow` | `pydantic_ai_harness.dynamic_workflow` | Orchestrate sub-agents from a model-written Python script |
 | `Planning` | `pydantic_ai_harness.planning` | Break complex tasks into structured plans before execution |
 | compaction family (`SlidingWindow`, `SummarizingCompaction`, ...) | `pydantic_ai_harness.compaction` | Trim or summarize conversation history to stay within token limits |

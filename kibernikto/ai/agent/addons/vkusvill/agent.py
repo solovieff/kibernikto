@@ -5,7 +5,7 @@ import logging
 from pydantic_ai import Agent, RunContext
 from pydantic_ai.toolsets import AbstractToolset
 from pydantic_ai.usage import UsageLimits
-from pydantic_ai_harness.subagents import SubAgent
+from pydantic_ai_harness.sub_agents import SubAgent
 
 from kibernikto.ai.agent.core.config import AGENT_KIBERNIKTO_SETTINGS
 from kibernikto.ai.agent.core.kibernikto_agent import build_kibernikto_agent, default_model_settings

@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 from pydantic_ai import RunContext
 from pydantic_ai.models import Model
 from pydantic_ai.usage import UsageLimits
-from pydantic_ai_harness.subagents import SubAgent
+from pydantic_ai_harness.sub_agents import SubAgent
 
 from kibernikto.ai.agent.core.kibernikto_agent import build_kibernikto_agent, default_model_settings
 from kibernikto.ai.agent.harness.delegation import resolve_expert_model

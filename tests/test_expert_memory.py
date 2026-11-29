@@ -12,7 +12,7 @@ os.environ['APP_STORAGE_MEDIA_BACKEND'] = 'file'
 
 from pydantic_ai import FunctionToolset, ModelResponse, TextPart, ToolCallPart
 from pydantic_ai.models.function import FunctionModel
-from pydantic_ai_harness.memory import InMemoryStore
+from pydantic_ai_harness.memory import InMemoryMemoryStore
 
 from kibernikto.ai.agent.addons.business.agent import BUSINESS_EXPERT_NAME, build_business_expert
 from kibernikto.ai.agent.addons.travel.agent import TRAVEL_EXPERT_NAME, build_travel_expert
@@ -36,7 +36,7 @@ def writer_model(note: str) -> FunctionModel:
 
 class ExpertMemoryTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self) -> None:
-        self.store = InMemoryStore()
+        self.store = InMemoryMemoryStore()
         patcher = patch.object(em, 'get_memory_store', return_value=self.store)
         patcher.start()
         self.addCleanup(patcher.stop)

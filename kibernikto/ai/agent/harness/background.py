@@ -15,7 +15,7 @@ from pydantic_ai.capabilities.abstract import WrapRunHandler
 from pydantic_ai.exceptions import SkipToolExecution
 from pydantic_ai.messages import BinaryContent, ToolCallPart
 from pydantic_ai.tools import ToolDefinition
-from pydantic_ai_harness.subagents import DelegationTask, DelegationTaskEvent, DelegationTasks
+from pydantic_ai_harness.sub_agents import DelegationTask, DelegationTaskEvent, DelegationTasks
 
 from kibernikto.ai.agent.core.config import AGENT_KIBERNIKTO_SETTINGS
 from kibernikto.ai.agent.core.deps import KiberniktoDeps

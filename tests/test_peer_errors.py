@@ -16,7 +16,7 @@ from aiogram.client.session.aiohttp import AiohttpSession
 from pydantic_ai import Agent
 from pydantic_ai.messages import ModelResponse, RetryPromptPart, TextPart, ToolCallPart, ToolReturnPart
 from pydantic_ai.models.function import FunctionModel
-from pydantic_ai_harness.subagents import SubAgent, SubAgents
+from pydantic_ai_harness.sub_agents import SubAgent, SubAgents
 
 from kibernikto.ai.agent.telegram.peer_agent import TelegramPeerAgent
 from kibernikto.telegram.peer_hub import PeerHub

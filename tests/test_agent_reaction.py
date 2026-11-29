@@ -19,7 +19,7 @@ from aiogram.methods import SetMessageReaction
 from aiogram.types import Chat, Message, ReactionTypeEmoji, User
 from pydantic_ai import Agent, ModelMessage, ModelResponse, TextPart, ToolCallPart
 from pydantic_ai.models.function import AgentInfo, FunctionModel
-from pydantic_ai_harness.subagents import SubAgent
+from pydantic_ai_harness.sub_agents import SubAgent
 
 from kibernikto.config import APP_SETTINGS
 from kibernikto.ai.agent.harness.delegation import KiberniktoSubAgents

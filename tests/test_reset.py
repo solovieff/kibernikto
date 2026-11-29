@@ -17,7 +17,7 @@ from aiogram import Bot
 from aiogram.types import CallbackQuery, Chat, Message, User
 from pydantic_ai import ModelRequest, UserPromptPart
 from pydantic_ai.workspaces import LocalWorkspaceBackend
-from pydantic_ai_harness.memory import FileStore, InMemoryStore, SqliteMemoryStore
+from pydantic_ai_harness.memory import FileMemoryStore, InMemoryMemoryStore, SqliteMemoryStore
 
 # The agent package must load first: storage.base and ai.agent import each other.
 from kibernikto.telegram.handlers import reset
@@ -46,17 +46,17 @@ class WipeTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await wipe_chat_memory(5, 'bot', store), 0)
 
     async def test_wipe_is_scoped_to_one_chat_and_agent_in_memory(self) -> None:
-        await self.check_scope(InMemoryStore())
+        await self.check_scope(InMemoryMemoryStore())
 
     async def test_wipe_is_scoped_on_file_and_sqlite_backends(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory, 'memory')
             root.mkdir()
-            await self.check_scope(FileStore('.', workspace=LocalWorkspaceBackend(root)))
+            await self.check_scope(FileMemoryStore('.', workspace=LocalWorkspaceBackend(root)))
             await self.check_scope(SqliteMemoryStore(database=str(Path(directory, 'memory.db'))))
 
     async def test_wipe_chat_clears_history_for_that_chat_only(self) -> None:
-        history, store = MemoryHistoryStorage(), InMemoryStore()
+        history, store = MemoryHistoryStorage(), InMemoryMemoryStore()
         request = [ModelRequest(parts=[UserPromptPart('hi')])]
         await history.add_messages(5, request)
         await history.add_messages(6, request)
@@ -66,7 +66,7 @@ class WipeTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(await history.get_full_conversation(6)), 1)
 
     async def test_wipe_chat_without_history_still_clears_notes(self) -> None:
-        store = InMemoryStore()
+        store = InMemoryMemoryStore()
         await seed(store, '5/bot/MEMORY.md')
         self.assertEqual(await wipe_chat(5, history=None, agent_name='bot', memory=store), 1)
 

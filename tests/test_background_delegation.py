@@ -14,7 +14,7 @@ os.environ['APP_STORAGE_MEDIA_BACKEND'] = 'file'
 
 from pydantic_ai import Agent, ModelMessage, ModelResponse, TextPart, ToolCallPart, ToolReturnPart
 from pydantic_ai.models.function import AgentInfo, FunctionModel
-from pydantic_ai_harness.subagents import DelegationTask, SubAgent
+from pydantic_ai_harness.sub_agents import DelegationTask, SubAgent
 
 from kibernikto.ai.agent.core.deps import KiberniktoDeps
 from kibernikto.ai.agent.harness.background import BACKGROUND_TASKS, BackgroundDelegation, background_of, report_prompt

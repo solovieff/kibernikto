@@ -302,11 +302,11 @@ class CatalogMemoTests(unittest.IsolatedAsyncioTestCase):
 class ShopMemoPersistenceTests(unittest.IsolatedAsyncioTestCase):
     async def test_memo_survives_a_lost_process(self) -> None:
         from unittest.mock import patch as mock_patch
-        from pydantic_ai_harness.memory import InMemoryStore
+        from pydantic_ai_harness.memory import InMemoryMemoryStore
 
         from kibernikto.ai.agent.addons.vkusvill import memory as memo
 
-        store = InMemoryStore()
+        store = InMemoryMemoryStore()
         deps = SimpleNamespace(message=SimpleNamespace(chat=SimpleNamespace(id=31337)))
         memo.clear_basket(deps)
 
@@ -334,11 +334,11 @@ class ShopMemoPersistenceTests(unittest.IsolatedAsyncioTestCase):
 class ForgetShopCartTests(unittest.IsolatedAsyncioTestCase):
     async def test_forget_tool_clears_memory(self) -> None:
         from unittest.mock import patch as mock_patch
-        from pydantic_ai_harness.memory import InMemoryStore
+        from pydantic_ai_harness.memory import InMemoryMemoryStore
 
         from kibernikto.ai.agent.addons.vkusvill import memory as memo
 
-        store = InMemoryStore()
+        store = InMemoryMemoryStore()
         deps = SimpleNamespace(message=SimpleNamespace(chat=SimpleNamespace(id=5150)))
         memo.clear_basket(deps)
 

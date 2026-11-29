@@ -108,11 +108,11 @@ def get_memory_store() -> "MemoryStore":
         _memory_store = SqliteMemoryStore(database=_sqlite_file(str(Path(s.SQLITE_PATH).with_suffix(".memory.db"))))
     else:
         from pydantic_ai.workspaces import LocalWorkspaceBackend
-        from pydantic_ai_harness.memory import FileStore
+        from pydantic_ai_harness.memory import FileMemoryStore
 
         root = Path(s.FILESTORE_LOCATION).expanduser() / "memory"
         root.mkdir(parents=True, exist_ok=True)
-        _memory_store = FileStore(".", workspace=LocalWorkspaceBackend(root))
+        _memory_store = FileMemoryStore(".", workspace=LocalWorkspaceBackend(root))
 
     logger.info("Memory backend: %s -> %s", s.DATA_BACKEND, type(_memory_store).__name__)
     return _memory_store

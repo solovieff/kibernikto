@@ -15,7 +15,7 @@ os.environ['APP_STORAGE_MEDIA_BACKEND'] = 'file'
 from pydantic_ai import ModelMessage, ModelRequest, ModelResponse, TextPart, ToolCallPart
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 from pydantic_ai_harness.conversation_search import ConversationSearch
-from pydantic_ai_harness.memory import FileStore, InMemoryStore, Memory, SqliteMemoryStore
+from pydantic_ai_harness.memory import FileMemoryStore, InMemoryMemoryStore, Memory, SqliteMemoryStore
 
 from kibernikto.ai.agent.core.config import AGENT_KIBERNIKTO_SETTINGS
 from kibernikto.ai.agent.core.deps import KiberniktoDeps
@@ -38,7 +38,8 @@ class ScriptedModel:
     def __call__(self, messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
         last = messages[-1]
         self.requests.append(last)
-        prompt = next((p.content for p in last.parts if p.part_kind == 'user-prompt'), None)
+        # Injected memory rides ahead as extra user-prompt parts; the user's own text is last.
+        prompt = next((p.content for p in reversed(last.parts) if p.part_kind == 'user-prompt'), None)
         if isinstance(prompt, list):
             prompt = prompt[0]
         if isinstance(prompt, str) and prompt.startswith('tool:'):
@@ -53,7 +54,7 @@ class ScriptedModel:
 
 class ChatMemoryTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self) -> None:
-        self.store = InMemoryStore()
+        self.store = InMemoryMemoryStore()
         self.history = MemoryHistoryStorage(history_size=2)
         self.model = ScriptedModel()
         self.agent = build_telegram_agent(model=FunctionModel(self.model), name='mem-test', history_storage=self.history,
@@ -144,7 +145,7 @@ class MemoryBackendTests(unittest.TestCase):
 
     def test_backend_follows_data_backend(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            for backend, expected in (('file', FileStore), ('sqlite', SqliteMemoryStore)):
+            for backend, expected in (('file', FileMemoryStore), ('sqlite', SqliteMemoryStore)):
                 factory._memory_store = None
                 with self.subTest(backend=backend), patch.multiple(
                         factory.STORAGE_SETTINGS, DATA_BACKEND=backend, FILESTORE_LOCATION=tmp,

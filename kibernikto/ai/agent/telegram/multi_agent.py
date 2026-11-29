@@ -6,7 +6,7 @@ import logging
 from typing import TYPE_CHECKING
 
 from pydantic_ai import Agent, ModelSettings
-from pydantic_ai_harness.subagents import SubAgent
+from pydantic_ai_harness.sub_agents import SubAgent
 
 from kibernikto.ai.agent.core.config import AGENT_KIBERNIKTO_SETTINGS
 from kibernikto.ai.agent.harness.background import BackgroundDelegation

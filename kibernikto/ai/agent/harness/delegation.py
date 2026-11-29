@@ -10,7 +10,7 @@ from pydantic_ai import RunContext
 from pydantic_ai.models import Model
 from pydantic_ai.tools import ToolDefinition
 from pydantic_ai.toolsets import AbstractToolset
-from pydantic_ai_harness.subagents import SubAgent, SubAgents
+from pydantic_ai_harness.sub_agents import SubAgent, SubAgents
 
 from kibernikto.ai.agent.core.deps import KiberniktoDeps
 from kibernikto.ai.agent.harness.tariff import expert_allowed

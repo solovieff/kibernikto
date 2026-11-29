@@ -119,7 +119,7 @@ def runtime_checks(blocks: list[tuple[str, str]], run_tests: bool) -> dict[str, 
                 exec(compile(block, file, "exec"), {"__name__": "__docs_smoke__"})
         from kibernikto.ai.agent.telegram.multi_agent import build_multi_agent_with_tg_peers
         from kibernikto.ai.agent.telegram.peer_agent import TelegramPeerAgent
-        from pydantic_ai_harness.subagents import SubAgent
+        from pydantic_ai_harness.sub_agents import SubAgent
 
         peer = TelegramPeerAgent(peer=200, name="offline", description="Offline test peer")
         assert SubAgent(peer).agent is peer

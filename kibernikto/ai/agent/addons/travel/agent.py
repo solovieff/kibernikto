@@ -5,7 +5,7 @@ from collections.abc import Sequence
 from pydantic_ai.capabilities import AgentCapability
 from pydantic_ai.models import Model
 from pydantic_ai.usage import UsageLimits
-from pydantic_ai_harness.subagents import SubAgent
+from pydantic_ai_harness.sub_agents import SubAgent
 
 from kibernikto.ai.agent.addons.travel.kiwi.agent import build_kiwi_expert
 from kibernikto.ai.agent.addons.travel.kiwi.config import KIWI_SETTINGS

@@ -9,8 +9,8 @@ from pathlib import Path
 from pydantic_ai.capabilities import AbstractCapability
 from pydantic_ai_harness.exa import ExaSearch
 from pydantic_ai_harness.researcher import Researcher
-from pydantic_ai_harness.subagents import SubAgent
-from pydantic_ai_harness.tool_output_limits import LocalFileStore
+from pydantic_ai_harness.sub_agents import SubAgent
+from pydantic_ai_harness.tool_output_limits import LocalFileOverflowStore
 
 from kibernikto.ai.agent.core.config import AGENT_KIBERNIKTO_SETTINGS
 from kibernikto.ai.agent.core.deps import KiberniktoDeps
@@ -67,5 +67,5 @@ def _web_tools() -> AbstractCapability:
     # subagents=[]: our SubAgents already delegates (a second roster under id 'sub_agents' would clash).
     # Tool results over 10k chars go to disk; the model gets a preview + read_tool_result handle. Pruned after 1 day.
     spill = Path(STORAGE_SETTINGS.FILESTORE_LOCATION).expanduser() / "tool-output"
-    store = LocalFileStore(base_dir=spill, cleanup_after=timedelta(days=1))
+    store = LocalFileOverflowStore(base_dir=spill, cleanup_after=timedelta(days=1))
     return Researcher(subagents=[], instructions=None, store=store)  # Parent personality owns the tone.
