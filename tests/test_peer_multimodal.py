@@ -7,9 +7,10 @@ from tests.test_telegram_peer import message
 from aiogram import Bot, Dispatcher
 from aiogram.methods import SendDocument, GetFile
 from aiogram.types import Document, File, Update
-from pydantic_ai.messages import BinaryContent, ModelResponse, TextPart, ToolCallPart, ToolReturnPart, UserPromptPart
+from pydantic_ai.messages import BinaryContent, ModelResponse, TextContent, TextPart, ToolCallPart, ToolReturnPart, UserPromptPart
 from pydantic_ai.models.function import FunctionModel
-from pydantic_ai_harness.subagents import SubAgent, SubAgents
+from pydantic_ai_harness._peer_message import PEER_MESSAGE_ORIGIN
+from pydantic_ai_harness.sub_agents import SubAgent, SubAgents
 from kibernikto.ai.agent.core.kibernikto_agent import build_kibernikto_agent
 from kibernikto.ai.agent.telegram.deps import TelegramDeps
 from kibernikto.ai.agent.telegram.peer_agent import TelegramPeerAgent
@@ -70,7 +71,10 @@ class MultimodalTests(unittest.IsolatedAsyncioTestCase):
         app.dispatcher.message.register(handler)
         with patch.object(TELEGRAM_SETTINGS, 'PEER_IDS', [100]):
             await app.dispatcher.feed_update(bot, Update(update_id=1, message=inbound))
-        self.assertEqual(observed[0], 'describe')
+        self.assertIsInstance(observed[0], TextContent)
+        self.assertTrue(observed[0].content.startswith('<peer_message sender='))
+        self.assertIn('>describe</peer_message>', observed[0].content)
+        self.assertEqual(observed[0].metadata['origin'], PEER_MESSAGE_ORIGIN)
         self.assertEqual([p.data for p in observed if isinstance(p, BinaryContent)], [b'photo'])
         self.assertEqual([p.data for p in deps.peer_inputs], [b'photo', b'audio'])
         self.assertEqual(len(sent), 1)

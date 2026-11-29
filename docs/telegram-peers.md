@@ -74,6 +74,39 @@ Outside a Telegram handler, supply `bot=app.bot, hub=app.peer_hub` explicitly an
 keep that app's Dispatcher running. Never start a second `getUpdates` consumer
 for an already-running bot.
 
+## Provenance of inbound peer text
+
+Text written by a bot is never merged into the user's own prompt as a bare string.
+`TelegramBridge.process_message` replaces it with a `TextContent` carrying the harness
+peer frame and provenance metadata:
+
+```text
+<peer_message sender="@PoetBot" id="11">стих готов</peer_message>
+```
+
+`metadata['origin']` is `pydantic-ai-harness.peers.message.v1` and
+`metadata['message']` is the full `PeerMessage` (sender id and handle, message id,
+recipient, timestamp, `reply_to`), so the harness `read_peer_message` understands our
+peers exactly like its own. The group annotation (`[@PoetBot at ...]`) is stamped
+outside the frame; binary parts are untouched. `kibernikto/telegram/peer_provenance.py`
+is the only module that knows this format (`peer_message_of`, `with_peer_provenance`,
+`read_peer`, `peer_request_id`).
+
+## Duplicate sends
+
+A retried delegation must not repeat the Telegram call. `TelegramPeerAgent` gives each
+send a key — the delegating run id plus a digest of peer and prompt, because `SubAgents`
+runs a child from a capability tool where `tool_call_id` is not in scope — and
+`PeerHub.request` treats it as idempotent:
+
+- a live send with the same key is awaited instead of repeated;
+- a finished key replays its saved answer without sending again;
+- a failed or timed-out key is not cached, so a deliberate retry still sends;
+- no key (a direct `peer.run` outside a delegating run) keeps the old behavior.
+
+The consequence: two deliberate, identical questions to the same peer inside one run
+collapse into one message and one answer.
+
 ## Receiving requests on Kibernikto
 
 Enable Bot-to-Bot Communication Mode in BotFather for both bots. On the receiving

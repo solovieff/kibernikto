@@ -56,8 +56,8 @@ class PeerHubTests(unittest.IsolatedAsyncioTestCase):
                                           Update(update_id=self.update_id, message=event))
 
     def request(self, *, timeout: float = 1, text: str = 'question',
-                peer: int = 200) -> asyncio.Task[str]:
-        task = asyncio.create_task(self.hub.request(self.bot, peer, text, timeout=timeout))
+                peer: int = 200, key: str | None = None) -> asyncio.Task[str]:
+        task = asyncio.create_task(self.hub.request(self.bot, peer, text, timeout=timeout, key=key))
         self.addAsyncCleanup(self.cancel, task)
         return task
 
@@ -197,6 +197,49 @@ class PeerHubTests(unittest.IsolatedAsyncioTestCase):
         await self.cancel(task)
         self.assertEqual(self.hub.pending_count, 0)
         await self.feed(message(20, reply_id=10))
+
+    async def test_same_key_sends_once_and_shares_the_answer(self) -> None:
+        first = self.request(key='run:call')
+        await asyncio.sleep(0)
+        second = self.request(key='run:call')
+        await asyncio.sleep(0)
+        await self.feed(message(20, reply_id=10))
+        self.assertEqual(await first, 'answer')
+        self.assertEqual(await second, 'answer')
+        self.assertEqual(self.http.await_count, 1)
+
+    async def test_finished_key_replays_without_a_second_send(self) -> None:
+        first = self.request(key='run:call')
+        await asyncio.sleep(0)
+        await self.feed(message(20, reply_id=10))
+        self.assertEqual(await first, 'answer')
+        self.assertEqual(await self.request(key='run:call'), 'answer')
+        self.assertEqual(self.http.await_count, 1)
+        self.assertEqual(self.hub.pending_count, 0)
+
+    async def test_failed_key_does_not_block_a_retry(self) -> None:
+        ids = iter(range(10, 20))
+
+        async def send(bot: Bot, method: SendMessage, **kwargs: object) -> Message:
+            return message(next(ids), sender=100)
+
+        self.http.side_effect = send
+        with self.assertRaises(TimeoutError):
+            await self.hub.request(self.bot, 200, 'question', timeout=0.02, key='run:call')
+        retry = self.request(key='run:call')
+        await asyncio.sleep(0)
+        await self.feed(message(20, reply_id=11))
+        self.assertEqual(await retry, 'answer')
+        self.assertEqual(self.http.await_count, 2)
+
+    async def test_unkeyed_requests_still_send_every_time(self) -> None:
+        first = self.request()
+        second = self.request()
+        await asyncio.sleep(0)
+        self.assertEqual(self.http.await_count, 2)
+        await self.feed(message(20, reply_id=10))
+        self.assertEqual(await first, 'answer')
+        await self.cancel(second)
         self.assertEqual(len(self.ordinary), 0)
 
     async def test_send_failure_releases_early_unrelated_update(self) -> None:

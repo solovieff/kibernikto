@@ -47,6 +47,8 @@ class PeerHub:
         self._pending: dict[tuple[int, int], list[_Pending]] = {}
         self._runs: set[asyncio.Task[object]] = set()
         self._completed: OrderedDict[tuple[int, int, int], None] = OrderedDict()
+        self._inflight: dict[str, asyncio.Future[str | PeerEnvelope]] = {}
+        self._done: OrderedDict[str, str | PeerEnvelope] = OrderedDict()
         self._changed = asyncio.Event()
         self._closed = False
 
@@ -59,7 +61,14 @@ class PeerHub:
         return sum(len(calls) for calls in self._pending.values())
 
     async def request(self, bot: Bot, peer: int, text: str, *, timeout: float,
-                      envelope: PeerEnvelope | None = None) -> str | PeerEnvelope:
+                      envelope: PeerEnvelope | None = None,
+                      key: str | None = None) -> str | PeerEnvelope:
+        """Send one request and await its correlated reply.
+
+        ``key`` makes a send idempotent: a live send with the same key is awaited
+        instead of repeated, and a finished one replays its answer — so a retried
+        delegation (tool-call retry, harness worker restart) never double-sends.
+        """
         if self._closed:
             raise RuntimeError('Peer hub is closed')
         if type(peer) is not int or not 0 < peer < 2 ** 52 or peer == bot.id:
@@ -68,14 +77,23 @@ class PeerHub:
             raise ValueError('Prompt must contain 1–4096 characters and not be blank')
         if type(timeout) not in (int, float) or not math.isfinite(timeout) or timeout <= 0:
             raise ValueError('Timeout must be finite and positive')
+        if key is not None:
+            if key in self._done:
+                return self._done[key]
+            if (inflight := self._inflight.get(key)) is not None:
+                async with asyncio.timeout(timeout):
+                    return await asyncio.shield(inflight)
         if self.pending_count >= self._max_pending:
             raise RuntimeError('Peer hub is at capacity')
         wire = envelope.encode() if envelope is not None else None
         pending = _Pending(asyncio.get_running_loop().create_future(), asyncio.current_task(),
                            envelope=envelope, bot=bot, deadline=asyncio.get_running_loop().time() + timeout)
-        key = (bot.id, peer)
-        calls = self._pending.setdefault(key, [])
+        chat_key = (bot.id, peer)
+        calls = self._pending.setdefault(chat_key, [])
         calls.append(pending)
+        if key is not None:
+            self._inflight[key] = pending.future
+        settled: str | PeerEnvelope | None = None
         try:
             async with asyncio.timeout(timeout):
                 if envelope is None:
@@ -86,18 +104,26 @@ class PeerHub:
                 pending.message_id = sent.message_id
                 pending.sending = False
                 self._notify()
-                return await pending.future
+                settled = await pending.future
+                return settled
         finally:
             pending.sending = False
             self._notify()
             pending.future.cancel()
             if pending.message_id is not None:
-                self._completed[(*key, pending.message_id)] = None
+                self._completed[(*chat_key, pending.message_id)] = None
                 while len(self._completed) > self._max_tombstones:
                     self._completed.popitem(last=False)
             calls.remove(pending)
             if not calls:
-                self._pending.pop(key, None)
+                self._pending.pop(chat_key, None)
+            if key is not None:
+                if self._inflight.get(key) is pending.future:
+                    self._inflight.pop(key, None)
+                if settled is not None:  # Only a real answer is replayable; a failure may be retried.
+                    self._done[key] = settled
+                    while len(self._done) > self._max_tombstones:
+                        self._done.popitem(last=False)
             if pending.download is not None:
                 pending.download.cancel()
                 await asyncio.gather(pending.download, return_exceptions=True)

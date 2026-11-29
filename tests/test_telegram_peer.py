@@ -68,7 +68,7 @@ class PeerTests(unittest.IsolatedAsyncioTestCase):
         from pydantic_ai import Agent
         from pydantic_ai.messages import ModelResponse, TextPart, ToolCallPart, ToolReturnPart
         from pydantic_ai.models.function import FunctionModel
-        from pydantic_ai_harness.subagents import SubAgent, SubAgents
+        from pydantic_ai_harness.sub_agents import SubAgent, SubAgents
         from kibernikto.ai.agent.telegram.peer_agent import TelegramPeerAgent
         from kibernikto.telegram.peer_hub import PeerHub
         from kibernikto.telegram.middleware.middleware_peer import PeerMiddleware
@@ -102,6 +102,60 @@ class PeerTests(unittest.IsolatedAsyncioTestCase):
         returns = [p.content for m in result.all_messages() for p in m.parts if isinstance(p, ToolReturnPart)]
         self.assertIn('answer', returns)
         self.assertEqual(hub.pending_count, 0)
+        await bot.session.close()
+
+    async def test_repeated_delegation_in_one_run_sends_once(self):
+        from pydantic_ai import Agent
+        from pydantic_ai.messages import ModelResponse, TextPart, ToolCallPart, ToolReturnPart
+        from pydantic_ai.models.function import FunctionModel
+        from pydantic_ai_harness.sub_agents import SubAgent, SubAgents
+        from kibernikto.ai.agent.telegram.peer_agent import TelegramPeerAgent
+        from kibernikto.telegram.middleware.middleware_peer import PeerMiddleware
+        from kibernikto.telegram.peer_hub import PeerHub
+
+        bot = Bot('100:offline-test-token')
+        hub = PeerHub()
+        dispatcher = Dispatcher()
+        dispatcher.message.outer_middleware(PeerMiddleware(hub))
+        keys: list[str | None] = []
+        replies: list[asyncio.Task[None]] = []
+        original = hub.request
+
+        async def spy(sender, peer, text, **kwargs):
+            keys.append(kwargs.get('key'))
+            return await original(sender, peer, text, **kwargs)
+
+        hub.request = spy
+
+        sends = []
+
+        async def send(**kwargs):
+            sends.append(kwargs)
+            replies.append(asyncio.create_task(dispatcher.feed_update(
+                bot, Update(update_id=1, message=message(11, reply_id=10)))))
+            return message(10, sender=100)
+
+        bot.send_message = AsyncMock(side_effect=send)
+        peer = TelegramPeerAgent(peer=200, name='remote', description='Remote expert', bot=bot, hub=hub)
+
+        def parent_model(messages, info):
+            if any(isinstance(p, ToolReturnPart) for m in messages for p in m.parts):
+                return ModelResponse(parts=[TextPart('delegation completed')])
+            delegate = {'agent_name': 'remote', 'task': 'question'}
+            return ModelResponse(parts=[
+                ToolCallPart('delegate_task', delegate, tool_call_id='call-1'),
+                ToolCallPart('delegate_task', delegate, tool_call_id='call-2')])
+
+        parent = Agent(FunctionModel(parent_model), capabilities=[SubAgents(agents=[SubAgent(peer)])])
+        result = await asyncio.wait_for(parent.run('delegate'), 3)
+        await asyncio.gather(*replies)
+        self.assertEqual(result.output, 'delegation completed')
+        self.assertEqual(len(keys), 2)
+        self.assertIsNotNone(keys[0])
+        self.assertEqual(keys[0], keys[1])
+        self.assertEqual(len(sends), 1)
+        returns = [p.content for m in result.all_messages() for p in m.parts if isinstance(p, ToolReturnPart)]
+        self.assertEqual(returns, ['answer', 'answer'])
         await bot.session.close()
 
     async def test_app_installs_peer_middleware_before_access_checks(self):

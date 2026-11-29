@@ -11,7 +11,7 @@ from aiogram.enums import ChatType
 from aiogram.types import BufferedInputFile, Message, ReplyParameters
 from pydantic_ai import Agent, AgentRunResult, ModelHTTPError
 from pydantic_ai.messages import BinaryContent
-from pydantic_ai_harness.subagents import DelegationTask
+from pydantic_ai_harness.sub_agents import DelegationTask
 
 from kibernikto.ai.agent.core.errors import InsufficientCreditsError, map_model_error
 from kibernikto.ai.agent.harness.background import background_of, report_prompt
@@ -23,6 +23,7 @@ from kibernikto.storage.base import HistoryStorage
 from kibernikto.storage.singletons import chat_data
 from kibernikto.telegram.config import TELEGRAM_SETTINGS
 from kibernikto.telegram.peer_protocol import FILENAME, PeerEnvelope, PeerProtocolError, download_envelope
+from kibernikto.telegram.peer_provenance import with_peer_provenance
 from kibernikto.telegram.pre_processors import TelegramMessagePreprocessor
 from kibernikto.telegram.utils.conversation import is_private_peer_request, reply, send_random_sticker
 from kibernikto.utils.time_utils import DEFAULT_TIMEZONE
@@ -120,6 +121,12 @@ class TelegramBridge:
             user_message = await self.pre_processor.process_tg_message(message)
         if not user_message:
             return None
+
+        # A bot's words become framed peer data, so the model can tell who spoke and with what authority.
+        if message.from_user and message.from_user.is_bot:
+            user_message = with_peer_provenance(user_message, message,
+                                                request_id=envelope.request_id if envelope else None,
+                                                binaries=len(envelope.binaries) if envelope else 0)
 
         deps = await self.build_deps(message)
         deps.user_message_parts = list(user_message)

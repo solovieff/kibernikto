@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import math
 import re
@@ -12,6 +13,7 @@ from typing import Literal
 from aiogram import Bot
 from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError, TelegramNetworkError, TelegramRetryAfter
 from pydantic_ai import Agent, AgentRunResult, ToolFailed, UserError
+from pydantic_ai._run_context import get_current_run_context
 from pydantic_ai.messages import BinaryContent, ModelMessage, ModelResponse, TextPart
 from pydantic_ai.models import Model, ModelRequestParameters
 from pydantic_ai.settings import ModelSettings
@@ -64,6 +66,20 @@ class _Route:
     envelope: PeerEnvelope | None = None
     deps: KiberniktoDeps | None = None
     answer_text: str | None = None
+    key: str | None = None
+
+
+def _send_key(prompt: str, peer: int | str) -> str | None:
+    """The parent run's delegation identity: a retried send reuses one Telegram message.
+
+    SubAgents calls a child from a capability tool, where the ambient context carries
+    only the delegating run: the prompt digest stands in for the missing tool call id.
+    """
+    context = get_current_run_context()
+    if context is None:
+        return None
+    digest = hashlib.sha256(f'{peer}\0{prompt}'.encode()).hexdigest()[:16]
+    return f'{context.run_id}:{digest}'
 
 
 _route: ContextVar[_Route] = ContextVar('kibernikto_peer_route')
@@ -83,7 +99,7 @@ class _TelegramModel(Model):
         route = _route.get()
         route.started = True
         answer = await route.hub.request(route.bot, route.peer_id, route.prompt, timeout=route.timeout,
-                                         envelope=route.envelope)
+                                         envelope=route.envelope, key=route.key)
         if isinstance(answer, PeerEnvelope):
             if answer.kind == 'error':
                 raise PeerError(peer=route.peer_id, category='remote', delivery='unknown',
@@ -159,7 +175,8 @@ class TelegramPeerAgent(Agent[TelegramDeps]):
                         [p for p in deps.user_message_parts if isinstance(p, BinaryContent)])
                     envelope = PeerEnvelope.create('request', user_prompt, list(inputs))
                     local_deps = replace(deps, attachments=[]) if isinstance(deps, KiberniktoDeps) else KiberniktoDeps()
-                route = _Route(bot, hub, peer_id, user_prompt, self.timeout, envelope=envelope, deps=local_deps)
+                route = _Route(bot, hub, peer_id, user_prompt, self.timeout, envelope=envelope, deps=local_deps,
+                               key=_send_key(user_prompt, self.peer))
                 token = _route.set(route)
                 try:
                     # SubAgents can forward its own model/tools; never execute them locally.

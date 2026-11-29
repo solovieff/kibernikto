@@ -3,12 +3,14 @@
 ## Unreleased
 
 ### Changed
-- Upgraded `pydantic-ai`/`pydantic-ai-slim` to 2.68 and `pydantic-ai-harness` to 0.68. Memory snapshots are now recognised by dict metadata (`origin`) when sanitising history, and the anonymous-run guard uses the new `get_default_conversation_id` hook.
+- Upgraded `pydantic-ai`/`pydantic-ai-slim` to 2.77 and `pydantic-ai-harness` to 0.77, which renamed `subagents` → `sub_agents`, `FileStore` → `FileMemoryStore`, `LocalFileStore` → `LocalFileOverflowStore` and `InMemoryStore` → `InMemoryMemoryStore`. Memory snapshots are now recognised by dict metadata (`origin`) when sanitising history, and the anonymous-run guard uses the new `get_default_conversation_id` hook.
 
 ### Fixed
 - `BackgroundDelegation` no longer keeps the deps (and their attachment binaries) of every conversation's last run forever: the entry is dropped once the run ended and none of its tasks is still running or being delivered.
 
 ### Added
+- Inbound peer text carries provenance: a bot's message reaches the model as a `TextContent` framed `<peer_message sender=... id=...>` with the harness `PeerMessage` metadata (`origin = pydantic-ai-harness.peers.message.v1`), so peer words are never indistinguishable from the user's own prompt and third-party bots read like harness `Peers`.
+- Peer sends are deduplicated per delegation: `TelegramPeerAgent` passes a key (delegating run id + digest of peer and prompt) and `PeerHub.request` joins a live duplicate, replays a finished answer, and never caches a failure — a retried `delegate_task` no longer sends the same Telegram message twice.
 - `AGENT_KIBERNIKTO_BACKGROUND_MAX` (default 3, `0` = no limit): a chat with that many delegations already in the background gets further `delegate_task` calls refused with "wait for the reports" (the tool is skipped, not retried), and a slow foreground task stays in the foreground.
 - Background delegation (`BackgroundDelegation`, `AGENT_KIBERNIKTO_BACKGROUND_AFTER`, default 20 s, `0` disables): a top-level `delegate_task` still running after the threshold moves to the background, the parent answers the user with an acceptance note, and the finished report starts a new run in the same chat (`TelegramBridge._deliver_report`). Inert outside `TelegramApp`; tasks are lost on restart.
 - `AgentReaction.tool_reactions` (default: a pool of Telegram-allowed emojis): each tool call of a delegate (the root keeps its own emoji) sets a random emoji from the pool, never repeating the current one, so the reaction visibly changes while the expert works; an empty tuple disables it.
