@@ -39,6 +39,14 @@ def allow_tools(toolset: AbstractToolset, allowed: AbstractSet[str]) -> Abstract
     return toolset.filtered(allow)
 
 
+def sequential_tools(toolset: AbstractToolset) -> AbstractToolset:
+    """Run calls from this toolset one at a time, even when the model batches them."""
+    def mark_sequential(_ctx: RunContext, tools: list[ToolDefinition]) -> list[ToolDefinition]:
+        return [replace(tool, sequential=True) for tool in tools]
+
+    return toolset.prepared(mark_sequential)
+
+
 def resolve_expert_model(model: Model | None, model_name: str | None) -> Model | object:
     """Use an explicit model override, else resolve ``model_name``, else fall back to default (``...``)."""
     if model is not None:
@@ -62,12 +70,22 @@ async def conversation_credits(ctx: RunContext[KiberniktoDeps]) -> int | None:
 class KiberniktoSubAgents(SubAgents):
     """Stock ``SubAgents`` delegation with ``DELEGATION_GUIDE`` instead of the harness roster text."""
 
+    sequential: bool = True
+
     def get_instructions(self) -> str | None:
         # The stock text is None when delegation is off (max depth) or nobody is listed: keep that contract.
         if super().get_instructions() is None:
             return None
         roster = "\n".join(_roster_line(sub_agent) for sub_agent in self.agents)
         return f"{DELEGATION_GUIDE}\n\nAvailable agents:\n{roster}"
+
+    async def prepare_tools(
+            self, ctx: RunContext[object], tool_defs: list[ToolDefinition],
+    ) -> list[ToolDefinition]:
+        defs = await super().prepare_tools(ctx, tool_defs)
+        if not self.sequential:
+            return defs
+        return [replace(td, sequential=True) if td.name == self.tool_name else td for td in defs]
 
 
 @dataclass

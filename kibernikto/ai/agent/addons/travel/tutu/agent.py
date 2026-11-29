@@ -10,7 +10,7 @@ from pydantic_ai.usage import UsageLimits
 from pydantic_ai_harness.subagents import SubAgent
 
 from kibernikto.ai.agent.core.kibernikto_agent import build_kibernikto_agent, default_model_settings
-from kibernikto.ai.agent.harness.delegation import allow_tools, resolve_expert_model
+from kibernikto.ai.agent.harness.delegation import allow_tools, resolve_expert_model, sequential_tools
 from kibernikto.ai.agent.telegram.deps import TelegramDeps
 
 from ._prompts import TUTU_DESCRIPTION, TUTU_INSTRUCTIONS
@@ -40,8 +40,8 @@ def elapsed_minutes(departure: str, arrival: str) -> int:
 
 
 def tutu_toolset(toolset: AbstractToolset) -> AbstractToolset:
-    """Allow explicitly reviewed read-only tools and URL generation, never passenger registration."""
-    return allow_tools(toolset, TUTU_ALLOWED_TOOLS)
+    """Allow explicitly reviewed read-only tools and URL generation, running one MCP call at a time."""
+    return sequential_tools(allow_tools(toolset, TUTU_ALLOWED_TOOLS))
 
 
 def build_tutu_expert(*, settings: TutuSettings = TUTU_SETTINGS, model: Model | None = None,
@@ -53,6 +53,7 @@ def build_tutu_expert(*, settings: TutuSettings = TUTU_SETTINGS, model: Model | 
         persona=False, history_storage=None, instructions=TUTU_INSTRUCTIONS, metadata={'reaction': '🤓'},
         model_settings={**default_model_settings(), 'max_tokens': settings.MODEL_MAX_TOKENS},
         toolsets=[tutu_toolset(remote), FunctionToolset([elapsed_minutes])],
+        max_concurrency=settings.MAX_CONCURRENCY,
     )
     return SubAgent(agent, name='tutu', description=TUTU_DESCRIPTION,
                     usage_limits=UsageLimits(tool_calls_limit=settings.MAX_TOOL_CALLS))

@@ -1,4 +1,5 @@
 """Travel routing, access control, MCP safety and timezone-aware durations."""
+import asyncio
 import importlib
 import importlib.util
 import os
@@ -314,3 +315,102 @@ class TravelTests(unittest.IsolatedAsyncioTestCase):
         with self.assertLogs(level='WARNING'):
             result = await expert.agent.run('find hotel', deps=TelegramDeps())
         self.assertIn('unavailable', result.output)
+
+    async def test_tutu_toolset_marks_tools_sequential_and_serializes_batched_calls(self):
+        tutu_agent = tutu_module()
+        active = 0
+        peak = 0
+        server = FunctionToolset()
+
+        @server.tool_plain(name='search_avia')
+        async def search_avia(leg: str) -> str:
+            nonlocal active, peak
+            active += 1
+            peak = max(peak, active)
+            await asyncio.sleep(0.02)
+            active -= 1
+            return f'ok:{leg}'
+
+        filtered = tutu_agent.tutu_toolset(server)
+        ctx = self.context(3000, True)
+        async with filtered:
+            tools = await filtered.get_tools(ctx)
+        self.assertTrue(tools['search_avia'].tool_def.sequential)
+
+        def batched_model(messages, info):
+            returns = [p for m in messages for p in m.parts if isinstance(p, ToolReturnPart)]
+            if returns:
+                return ModelResponse(parts=[TextPart(','.join(str(p.content) for p in returns))])
+            return ModelResponse(parts=[
+                ToolCallPart('search_avia', {'leg': 'a'}),
+                ToolCallPart('search_avia', {'leg': 'b'}),
+                ToolCallPart('search_avia', {'leg': 'c'}),
+            ])
+
+        agent = tutu_agent.build_tutu_expert(model=FunctionModel(batched_model), toolset=server).agent
+        result = await agent.run('compare dates', deps=TelegramDeps())
+        self.assertEqual(peak, 1)
+        self.assertEqual(result.output, 'ok:a,ok:b,ok:c')
+
+    async def test_tutu_max_concurrency_caps_overlapping_runs(self):
+        tutu_agent = tutu_module()
+        tutu_config = importlib.import_module('kibernikto.ai.agent.addons.travel.tutu.config')
+        self.assertEqual(tutu_config.TutuSettings(_env_file=None).MAX_CONCURRENCY, 1)
+
+        active = 0
+        peak = 0
+
+        async def slow_model(messages, info):
+            nonlocal active, peak
+            active += 1
+            peak = max(peak, active)
+            await asyncio.sleep(0.03)
+            active -= 1
+            return ModelResponse(parts=[TextPart('done')])
+
+        agent = tutu_agent.build_tutu_expert(
+            settings=tutu_config.TutuSettings(_env_file=None),
+            model=FunctionModel(slow_model),
+            toolset=FunctionToolset(),
+        ).agent
+        results = await asyncio.gather(
+            agent.run('first', deps=TelegramDeps()),
+            agent.run('second', deps=TelegramDeps()),
+        )
+        self.assertEqual(peak, 1)
+        self.assertEqual([r.output for r in results], ['done', 'done'])
+
+    async def test_travel_coordinator_delegates_sequentially_by_default(self):
+        travel, tutu_agent = travel_module(), tutu_module()
+        tutu_config = importlib.import_module('kibernikto.ai.agent.addons.travel.tutu.config')
+        active = 0
+        peak = 0
+
+        async def slow_child(messages, info):
+            nonlocal active, peak
+            active += 1
+            peak = max(peak, active)
+            await asyncio.sleep(0.02)
+            active -= 1
+            return ModelResponse(parts=[TextPart('found')])
+
+        # Allow 2 concurrent child runs so serialization is proven to come from KiberniktoSubAgents.
+        child = tutu_agent.build_tutu_expert(
+            settings=tutu_config.TutuSettings(_env_file=None, MAX_CONCURRENCY=2),
+            model=FunctionModel(slow_child),
+            toolset=FunctionToolset(),
+        )
+
+        def coordinator_model(messages, info):
+            returns = [p for m in messages for p in m.parts if isinstance(p, ToolReturnPart)]
+            if returns:
+                return ModelResponse(parts=[TextPart(f'count={len(returns)}')])
+            return ModelResponse(parts=[
+                ToolCallPart('delegate_task', {'agent_name': 'tutu', 'task': 'one'}),
+                ToolCallPart('delegate_task', {'agent_name': 'tutu', 'task': 'two'}),
+            ])
+
+        expert = travel.build_travel_expert(model=FunctionModel(coordinator_model), experts=[child])
+        result = await expert.agent.run('search two routes', deps=TelegramDeps())
+        self.assertEqual(peak, 1)
+        self.assertEqual(result.output, 'count=2')

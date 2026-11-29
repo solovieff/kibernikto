@@ -26,11 +26,19 @@ def start(outer_env=False):
                         help='use multi-agent system with subagent delegation', default=False)
     parser.add_argument('--vkusvill', action='store_true', required=False,
                         help='run the VkusVill shopping agent instead of the default one', default=False)
+    parser.add_argument('--travala-login', action='store_true', required=False,
+                        help='run one-time browser OAuth login for Travala MCP and exit', default=False)
 
     args = parser.parse_args()
 
     if not outer_env:
         load_dotenv(dotenv_path=args.env_file_path)
+
+    if args.travala_login:
+        from kibernikto.ai.agent.addons.travel.travala.auth import run_login_cli
+
+        run_login_cli([], load_env=False)
+        return
 
     # Runtime imports construct settings and providers from the selected environment.
     from kibernikto.config import configure_logger, print_banner

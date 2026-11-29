@@ -55,7 +55,8 @@ example enables it; the library default is disabled. Access is limited to privat
 The coordinator, Tutu and Kiwi models can be set independently with `AGENT_TRAVEL_MODEL_NAME`,
 `AGENT_TRAVEL_TUTU_MODEL_NAME` and `AGENT_TRAVEL_KIWI_MODEL_NAME`; when unset, each uses the default agent model.
 `AGENT_TRAVEL_TUTU_MCP_URL` and `AGENT_TRAVEL_KIWI_MCP_URL` override the endpoints. `AGENT_TRAVEL_MAX_TOOL_CALLS`
-limits the coordinator and Tutu runs; `AGENT_TRAVEL_KIWI_MAX_TOOL_CALLS` limits the Kiwi run. These are per-delegation
+limits the coordinator and Tutu runs; `AGENT_TRAVEL_KIWI_MAX_TOOL_CALLS` limits the Kiwi run. `AGENT_TRAVEL_TUTU_MAX_CONCURRENCY`
+(default `1`) caps concurrent Tutu runs across delegations and chats, and Tutu MCP tool calls execute sequentially. These are per-delegation
 limits, not a global cap; child usage is forwarded to the parent. `AGENT_TRAVEL_TUTU_ENABLED`, `AGENT_TRAVEL_KIWI_ENABLED`
 and `AGENT_TRAVEL_TRAVALA_ENABLED` (default `false`) opt each specialist in; with all three off the coordinator is not loaded. No API keys are required by the MCP endpoints.
 The maximum model output defaults to 8192 tokens for each travel agent. Override the coordinator, Tutu,
@@ -63,9 +64,10 @@ and Kiwi independently with `AGENT_TRAVEL_MODEL_MAX_TOKENS`, `AGENT_TRAVEL_TUTU_
 and `AGENT_TRAVEL_KIWI_MODEL_MAX_TOKENS`, respectively.
 
 Travala (hotels, search only) is a third delegate: `AGENT_TRAVEL_TRAVALA_MODEL_NAME`, `AGENT_TRAVEL_TRAVALA_MODEL_MAX_TOKENS`,
-`AGENT_TRAVEL_TRAVALA_MAX_TOOL_CALLS`, `AGENT_TRAVEL_TRAVALA_MCP_URL`. It needs no account: the bot registers an OAuth client on
-first use and caches it in `$APP_STORAGE_FILESTORE_LOCATION/travala-oauth/client.json`. Wallet and booking tools are
-not exposed.
+`AGENT_TRAVEL_TRAVALA_MAX_TOOL_CALLS`, `AGENT_TRAVEL_TRAVALA_MCP_URL`. Authorize once locally in a browser with
+`python main.py --travala-login` (requests read-only `mcp:read` scope) and copy the resulting
+`$APP_STORAGE_FILESTORE_LOCATION/travala-oauth/tokens.json` to the server; the bot refreshes access tokens
+automatically. Wallet and booking tools are not exposed.
 
 Tutu passenger registration is excluded from the toolset; search and checkout-link generation do not book or
 pay. Travelers complete checkout themselves. Search criteria go to the selected provider. Prices and

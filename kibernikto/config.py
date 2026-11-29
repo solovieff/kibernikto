@@ -67,6 +67,7 @@ LOG_FORMAT = '%(levelname)-8s %(asctime)s %(name)s:%(filename)s:%(lineno)d %(mes
 LOG_DATE_FORMAT = '%Y-%m-%d:%H:%M:%S'
 LOGGER_LEVELS = {
     'kibernikto': logging.DEBUG,
+    'kibernikto.telegram': logging.INFO,
     'aiogram': logging.ERROR,
     'pydantic_ai': logging.getLevelNamesMapping()[APP_SETTINGS.LOG_PYDANTIC_LEVEL],
 }

@@ -44,7 +44,6 @@ class FirewallMiddleware(BaseMiddleware):
 
         if message.chat.type == enums.ChatType.PRIVATE:
             if admin_or_public(message):
-                logger.debug(f"Access granted for {message.from_user.username}")
                 return await handler(event, data)
             else:
                 logger.warning(f"Access denied for {message.from_user.username}")
@@ -52,7 +51,6 @@ class FirewallMiddleware(BaseMiddleware):
                 return None
         else:
             if group_allowed(message):
-                logger.debug(f"Group Access granted for {message.from_user.username}")
                 return await handler(event, data)
             else:
                 logging.warning(f"Group Access denied for {message.from_user.username} in {message.chat.title}")

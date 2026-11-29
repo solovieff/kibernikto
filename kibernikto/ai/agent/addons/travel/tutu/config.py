@@ -15,6 +15,8 @@ class TutuSettings(BaseSettings):
     # Shares the coordinator's `AGENT_TRAVEL_MAX_TOOL_CALLS` knob, as before the split.
     MAX_TOOL_CALLS: int = Field(default=40, ge=1, validation_alias=AliasChoices('AGENT_TRAVEL_TUTU_MAX_TOOL_CALLS',
                                                                                  'AGENT_TRAVEL_MAX_TOOL_CALLS'))
+    # Cap concurrent Tutu runs across delegations and chats so we do not overload mcp.tutu.ru.
+    MAX_CONCURRENCY: int = Field(default=1, ge=1)
 
 
 TUTU_SETTINGS = TutuSettings()
