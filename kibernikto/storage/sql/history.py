@@ -6,6 +6,7 @@ only the tail rows needed for the window; ``add_messages`` appends new rows.
 """
 
 import logging
+from datetime import datetime
 from typing import List
 
 from pydantic import TypeAdapter
@@ -78,6 +79,15 @@ class SqlHistoryStorage:  # satisfies HistoryStorage (structural)
 
     async def get_full_conversation(self, conversation_id: str, limit: int = 5000) -> List[ModelMessage]:
         return await self._read_tail(conversation_id, limit)
+
+    async def get_active_conversations(self, since: datetime) -> set[str]:
+        stmt = (
+            select(ChatMessageRow.conversation_id)
+            .where(ChatMessageRow.name == self._name, ChatMessageRow.created_at >= since)
+            .distinct()
+        )
+        async with await get_session() as session:
+            return set((await session.execute(stmt)).scalars().all())
 
     async def add_messages(self, conversation_id: str, messages: List[ModelMessage]) -> None:
         if not messages:

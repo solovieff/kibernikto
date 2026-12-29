@@ -31,6 +31,7 @@ class _FakeClient:
     def __init__(self, rows: list[dict]) -> None:
         self.rows = rows
         self.sql: list[str] = []
+        self.query_kwargs: list[dict] = []
 
     async def __aenter__(self) -> '_FakeClient':
         return self
@@ -40,6 +41,7 @@ class _FakeClient:
 
     async def query_json_rows(self, sql: str, **kwargs: object) -> dict:
         self.sql.append(sql)
+        self.query_kwargs.append(kwargs)
         return {'columns': [], 'rows': self.rows}
 
 
@@ -145,6 +147,23 @@ class LogfireHistoryStorageTests(unittest.TestCase):
         full = asyncio.run(storage.get_full_conversation('42'))
         texts = [part.content for msg in full for part in msg.parts]
         self.assertEqual(texts, ['1', 'a1', '2', 'a2'])
+
+    def test_active_conversations_query_recent_logfire_spans(self) -> None:
+        client = _FakeClient([
+            {'conversation_id': '101'},
+            {'conversation_id': '-202'},
+            {'conversation_id': '101'},
+            {'conversation_id': None},
+        ])
+        storage = LogfireHistoryStorage(name='kibernikto-agent', read_token='test', client_factory=lambda: client)
+        since = datetime.now(UTC) - timedelta(days=30)
+
+        active = asyncio.run(storage.get_active_conversations(since))
+
+        self.assertEqual(active, {'101', '-202'})
+        self.assertEqual(client.query_kwargs[0]['min_timestamp'], since)
+        self.assertIn("'kibernikto-agent'", client.sql[0])
+        self.assertIn(f"service_name = '{APP_SETTINGS.INSTANCE_NAME}'", client.sql[0])
 
     def test_add_is_noop(self) -> None:
         storage, client = self._storage([])

@@ -9,6 +9,15 @@ def is_admin_id(user_id: int) -> bool:
     return user_id == TELEGRAM_SETTINGS.MASTER_ID or user_id in TELEGRAM_SETTINGS.MASTER_IDS
 
 
+def can_use_admin_commands(user_id: int | None) -> bool:
+    return TELEGRAM_SETTINGS.ADMIN_COMMANDS_ALLOWED and user_id is not None and is_admin_id(user_id)
+
+
+def can_use_admin_commands_from_message(message: Message) -> bool:
+    user_id = message.from_user.id if message.from_user is not None else None
+    return can_use_admin_commands(user_id)
+
+
 def is_from_admin(message: types.Message):
     return is_admin_id(message.from_user.id)
 

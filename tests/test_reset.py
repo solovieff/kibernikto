@@ -77,11 +77,12 @@ class ResetHandlerTests(unittest.IsolatedAsyncioTestCase):
         self.bot.session.make_request = AsyncMock(return_value=True)
         self.addAsyncCleanup(self.bot.session.close)
         self.wipe = AsyncMock(return_value=2)
-        for target, value in (('kibernikto.telegram.handlers.reset.wipe_chat', self.wipe),
-                              ('kibernikto.telegram.handlers.reset.is_admin_id', lambda uid: uid == ADMIN.id)):
-            patcher = patch(target, value)
-            patcher.start()
-            self.addCleanup(patcher.stop)
+        patcher = patch('kibernikto.telegram.handlers.reset.wipe_chat', self.wipe)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        patcher = patch.multiple(TELEGRAM_SETTINGS, MASTER_ID=ADMIN.id, MASTER_IDS=[])
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def message(self, chat_type: str, sender: User) -> Message:
         return Message(message_id=1, date=NOW, from_user=sender, text='/reset',

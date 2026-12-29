@@ -2,6 +2,7 @@ import asyncio
 import json
 import logging
 from collections import defaultdict
+from datetime import datetime
 from pathlib import Path
 from typing import Dict, List
 
@@ -86,6 +87,24 @@ class FileStoreHistoryStorage:  # satisfies HistoryStorage (structural)
         cid = str(conversation_id)
         await self._load(cid)
         return self._storage[cid][-limit:]
+
+    async def get_active_conversations(self, since: datetime) -> set[str]:
+        directory = self._root / "history" / self._name
+        cutoff = since.timestamp()
+
+        def scan() -> set[str]:
+            if not directory.is_dir():
+                return set()
+            active: set[str] = set()
+            for path in directory.glob("*.json"):
+                try:
+                    if path.is_file() and path.stat().st_mtime >= cutoff:
+                        active.add(path.stem)
+                except OSError:
+                    continue
+            return active
+
+        return await asyncio.to_thread(scan)
 
     async def add_messages(self, conversation_id: str, messages: List[ModelMessage]) -> None:
         cid = str(conversation_id)

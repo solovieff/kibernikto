@@ -1,6 +1,7 @@
 import dataclasses
 import logging
 from collections import defaultdict
+from datetime import datetime, UTC
 from pathlib import Path
 from typing import TYPE_CHECKING, Dict, List, Protocol, runtime_checkable
 
@@ -114,6 +115,8 @@ class HistoryStorage(Protocol):
 
     async def get_full_conversation(self, conversation_id: str, limit: int = 5000) -> List[ModelMessage]: ...
 
+    async def get_active_conversations(self, since: datetime) -> set[str]: ...
+
     async def add_messages(self, conversation_id: str, messages: List[ModelMessage]) -> None: ...
 
     async def replace_messages(self, conversation_id: str, messages: List[ModelMessage]) -> None: ...
@@ -188,6 +191,7 @@ class MemoryHistoryStorage:
         self, history_size: int = _DEFAULT_HISTORY_SIZE, *, keep_thinking: bool = False
     ) -> None:
         self._storage: Dict[str, List[ModelMessage]] = defaultdict(list)
+        self._last_activity: Dict[str, datetime] = {}
         self._history_size = history_size
         self._keep_thinking = keep_thinking
 
@@ -197,10 +201,16 @@ class MemoryHistoryStorage:
     async def get_full_conversation(self, conversation_id: str, limit: int = 5000) -> List[ModelMessage]:
         return self._storage[str(conversation_id)][-limit:]
 
+    async def get_active_conversations(self, since: datetime) -> set[str]:
+        return {cid for cid, activity in self._last_activity.items() if activity >= since}
+
     async def add_messages(self, conversation_id: str, messages: List[ModelMessage]) -> None:
+        if not messages:
+            return
         cid = str(conversation_id)
         self._storage[cid].extend(messages)
         self._storage[cid] = _sanitize(self._storage[cid], keep_thinking=self._keep_thinking)
+        self._last_activity[cid] = datetime.now(UTC)
 
     async def replace_messages(self, conversation_id: str, messages: List[ModelMessage]) -> None:
         cid = str(conversation_id)

@@ -10,8 +10,7 @@ from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMar
 import kibernikto.telegram.bridge as _bridge_module
 from kibernikto.ai.agent.harness.expert_memory import EXPERT_NOTEBOOKS
 from kibernikto.storage.chat_wipe import wipe_chat
-from kibernikto.telegram.config import TELEGRAM_SETTINGS
-from kibernikto.telegram.utils.permissions import is_admin_id
+from kibernikto.telegram.utils.permissions import can_use_admin_commands
 
 logger = logging.getLogger(__name__)
 reset_router = Router(name='reset_router')
@@ -27,7 +26,7 @@ def _may_reset(chat_type: str, user_id: int) -> bool:
     """Private chats belong to their user; groups are admin-only."""
     if chat_type == ChatType.PRIVATE:
         return True
-    return TELEGRAM_SETTINGS.ADMIN_COMMANDS_ALLOWED and is_admin_id(user_id)
+    return can_use_admin_commands(user_id)
 
 
 @reset_router.message(Command('reset'))

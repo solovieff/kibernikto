@@ -9,8 +9,7 @@ from aiogram.types import LabeledPrice, Message, PreCheckoutQuery
 
 from kibernikto.ai.agent.harness.tariff import Tariff
 from kibernikto.storage.singletons import chat_data
-from kibernikto.telegram.config import TELEGRAM_SETTINGS
-from kibernikto.telegram.utils.permissions import is_from_admin
+from kibernikto.telegram.utils.permissions import can_use_admin_commands_from_message
 from kibernikto.telegram.middleware.middleware_subscription import SUBSCRIPTION_SETTINGS
 from kibernikto.telegram.payment.payment_utils import MAX_STARS, SUBSCRIPTION_PAYLOAD, TOPUP_PAYLOAD
 
@@ -21,10 +20,6 @@ payments_router = Router(name='payments_router')
 def _subscription_price_valid(amount: int) -> bool:
     s = SUBSCRIPTION_SETTINGS
     return s.ENABLED and amount in {s.BASE_PRICE_STARS, s.TRIAL_CREDITS, s.RICH_CREDITS}
-
-
-def _is_admin(message: Message) -> bool:
-    return TELEGRAM_SETTINGS.ADMIN_COMMANDS_ALLOWED and message.from_user is not None and is_from_admin(message)
 
 
 def _parse_int(raw: str) -> int | None:
@@ -58,7 +53,7 @@ async def cmd_pay(message: Message, command: CommandObject) -> None:
     """`/pay [stars]` invoices the current chat: a group top-up lands on the group balance."""
     args = (command.args or '').split()
     if len(args) >= 2:
-        if not _is_admin(message):
+        if not can_use_admin_commands_from_message(message):
             await message.answer('Only admins can top up other users.')
             return
         await _admin_grant(message, args[0], args[1])
@@ -85,7 +80,7 @@ async def cmd_balance(message: Message, command: CommandObject) -> None:
         tariff = Tariff(info.credits, is_personal=message.chat.type == ChatType.PRIVATE)
         await message.answer(tariff.balance_text())
         return
-    if not _is_admin(message):
+    if not can_use_admin_commands_from_message(message):
         await message.answer('Only admins can check other users.')
         return
     target = _parse_int(args[0])

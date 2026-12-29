@@ -3,6 +3,7 @@
 import os
 import tempfile
 import unittest
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
@@ -97,6 +98,17 @@ class FileHistoryTests(unittest.IsolatedAsyncioTestCase):
         (path / '5.json').write_text('{not json', encoding='utf-8')
         self.assertEqual(await self.storage.get_full_conversation(5), [])
 
+    async def test_active_conversations_uses_file_modification_time(self) -> None:
+        await self.storage.add_messages(101, _turn('recent'))
+        await self.storage.add_messages(202, _turn('old'))
+        old_path = self.root / 'history' / 't' / '202.json'
+        old_time = (datetime.now(UTC) - timedelta(days=31)).timestamp()
+        os.utime(old_path, (old_time, old_time))
+
+        active = await self.storage.get_active_conversations(datetime.now(UTC) - timedelta(days=30))
+
+        self.assertEqual(active, {'101'})
+
 
 class SqlHistoryTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self) -> None:
@@ -163,6 +175,28 @@ class SqlHistoryTests(unittest.IsolatedAsyncioTestCase):
         )
         await self.storage.replace_messages(9, [])
         self.assertEqual(await self.storage.get_full_conversation(9), [])
+
+    async def test_active_conversations_uses_recent_messages_and_agent_namespace(self) -> None:
+        from sqlalchemy import select
+
+        from kibernikto.storage.sql.engine import get_session
+        from kibernikto.storage.sql.history import SqlHistoryStorage
+        from kibernikto.storage.sql.models import ChatMessageRow
+
+        await self.storage.add_messages(9, _turn('recent'))
+        await self.storage.add_messages(10, _turn('old'))
+        await SqlHistoryStorage(name='other').add_messages(11, _turn('other agent'))
+        async with await get_session() as session:
+            old_rows = (await session.execute(
+                select(ChatMessageRow).where(ChatMessageRow.conversation_id == '10')
+            )).scalars()
+            for row in old_rows:
+                row.created_at = datetime.now(UTC) - timedelta(days=31)
+            await session.commit()
+
+        active = await self.storage.get_active_conversations(datetime.now(UTC) - timedelta(days=30))
+
+        self.assertEqual(active, {'9'})
 
 
 class MediaFileStoreTests(unittest.IsolatedAsyncioTestCase):

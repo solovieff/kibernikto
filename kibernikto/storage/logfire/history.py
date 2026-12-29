@@ -175,6 +175,20 @@ class LogfireHistoryStorage:  # satisfies HistoryStorage (structural)
     async def get_full_conversation(self, conversation_id: str, limit: int = 5000) -> list[ModelMessage]:
         return (await self._messages(str(conversation_id), _SPAN_FETCH_LIMIT))[-limit:]
 
+    async def get_active_conversations(self, since: datetime) -> set[str]:
+        now = datetime.now(UTC)
+        sql = (
+            "SELECT DISTINCT attributes->>'gen_ai.conversation.id' AS conversation_id FROM records "
+            "WHERE span_name LIKE 'invoke_agent%' "
+            f"AND service_name = {_sql_str(self._service_name)} "
+            f"AND attributes->>'gen_ai.agent.name' = {_sql_str(self._name)} "
+            "AND attributes ? 'pydantic_ai.all_messages' "
+            "AND attributes->>'gen_ai.conversation.id' IS NOT NULL"
+        )
+        async with self._client_factory() as client:
+            result = await client.query_json_rows(sql, min_timestamp=since, max_timestamp=now, limit=10000)
+        return {str(row["conversation_id"]) for row in result["rows"] if row.get("conversation_id") is not None}
+
     async def add_messages(self, conversation_id: str, messages: list[ModelMessage]) -> None:
         return None  # Agent-run spans are written by instrumentation; nothing to persist here.
 

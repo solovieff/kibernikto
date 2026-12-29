@@ -248,7 +248,7 @@ class PaymentTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn('42 credits', self.sent().text)
 
     def as_admin(self, admin: bool = True):
-        return patch('kibernikto.telegram.handlers.payments.is_from_admin', return_value=admin)
+        return patch.multiple(TELEGRAM_SETTINGS, MASTER_ID=USER.id if admin else -1, MASTER_IDS=[])
 
     async def test_admin_pay_adjusts_target_without_invoice(self) -> None:
         await self.chat_data.save(777, ConversationInfo(credits=10))
