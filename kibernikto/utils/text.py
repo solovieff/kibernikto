@@ -22,29 +22,27 @@ def remove_text_in_brackets_and_parentheses(text):
     return re.sub(r"[\(\[].*?[\)\]]", "", text)
 
 
-def split_text_by_sentences(text, max_length):
-    # Split the text into sentences by looking for periods followed by spaces, assuming this as a basic criteria for end of a sentence.
-    sentences = text.split('. ')
-    chunks = []
-    current_chunk = ""
+def split_text_by_sentences(text: str, max_length: int) -> list[str]:
+    """Prefer sentence and line breaks, then spaces, then a hard cut."""
+    if max_length < 1:
+        raise ValueError('max_length must be positive')
 
-    for sentence in sentences:
-        # Adding 2 accounts for the period and space we split on, except for the last sentence which might not need it
-        if len(current_chunk) + len(sentence) + 2 <= max_length:
-            current_chunk += sentence + ". "
-        else:
-            # If the current chunk + the next sentence exceeds max length, store the current chunk and start a new one.
-            chunks.append(current_chunk.strip())
-            current_chunk = sentence + ". "
-
-    # Add the last chunk if it's not empty, trimming the extra space and period added at the end
-    if current_chunk:
-        current_chunk = current_chunk.strip()
-        if current_chunk.endswith('.'):
-            current_chunk = current_chunk[:-1]
-
-        chunks.append(current_chunk)
-
+    chunks: list[str] = []
+    start = 0
+    while start < len(text):
+        end = start + max_length
+        if end < len(text):
+            boundary = max(text.rfind('. ', start, end + 1) + 1, text.rfind('\n', start, end + 1))
+            if boundary <= start:
+                boundary = text.rfind(' ', start, end + 1)
+            if boundary > start:
+                end = boundary
+        chunk = text[start:end].strip()
+        if chunk:
+            chunks.append(chunk)
+        start = end
+        while start < len(text) and text[start].isspace():
+            start += 1
     return chunks
 
 
