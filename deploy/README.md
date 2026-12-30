@@ -27,6 +27,39 @@ Inside `tg_bots/<bot>/` the bot argument can be omitted.
 Moving an existing bot whose state is in an anonymous volume: copy it out before the first `rebuild.sh`,
 `podman cp <bot>:/data/. tg_bots/<bot>/data/`.
 
+## Optional OAuth HTTP endpoints
+
+Point `auth.example.com` at the host and allow inbound TCP 80/443. For the standard Caddy systemd service,
+add this block to `/etc/caddy/Caddyfile` on the host (outside Podman) and apply with `sudo systemctl reload caddy`:
+
+```caddyfile
+auth.example.com {
+    reverse_proxy 127.0.0.1:8765
+}
+```
+
+Set `APP_OAUTH_PUBLIC_URL=https://auth.example.com` in the bot's env file (plain `KEY=value`, no quotes).
+An absent or empty URL disables HTTP. Direct runs listen on `127.0.0.1:8765` by default. For Podman, recreate the
+container with `scripts/rebuild.sh <bot>` after changes: it sets `APP_OAUTH_HOST=0.0.0.0` inside the container
+and publishes the port only on host loopback when enabled. If you set `APP_OAUTH_PORT`, update the proxy upstream
+to match. Caddy is optional if another proxy provides HTTPS. Do not share the port with the local
+VkusVill OAuth callback. Keep proxy access logs off for callbacks: their query strings may contain authorization codes.
+
+Check `https://auth.example.com/client.json` for the public client ID and shared redirect URI. `/callback`
+requires a single-use state and matching issuer. Request a catalog search in a private Telegram chat.
+Only the selected service sends a login button when needed. Start login within 10 minutes and confirm the browser return link in the
+same Telegram account within 2 minutes. Restarting the bot cancels pending logins. Samokat acceptance of independent
+client domains is unverified.
+Set `AGENT_SAMOKAT_ENABLED=true` to enable the catalog expert in `--multi-agent` for private rich-tier chats.
+`AGENT_SAMOKAT_MODEL_NAME` optionally overrides the default model. The MCP auth callback refreshes
+expiring tokens before a run; only catalog tools are exposed. Login does not replay the original request.
+
+One process owns the filestore. `chat_data/mcp/<telegram_user_id>.json` under `APP_STORAGE_FILESTORE_LOCATION`
+contains the encrypted provider map (AES-GCM, key derived from `TG_BOT_KEY`). Rotating that token makes old files
+unreadable; archive them outside the filestore before reconnecting. Anyone with both the bot token and files can
+read the credentials. Keep backups separate. HTTP alone registers no providers. Use `oauth_capability(provider, allowed=...)`
+for lazy activation; see `kibernikto/oauth_http/__init__.py` for a Python example.
+
 ## Voice replies
 
 `/toggle_voice` switches a chat between text (the default) and spoken replies. Voice is synthesized with an

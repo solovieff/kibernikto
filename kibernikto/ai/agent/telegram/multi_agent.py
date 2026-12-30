@@ -62,17 +62,23 @@ def _build_parent(delegates: list[SubAgent]) -> Agent[TelegramDeps]:
     # Optional experts are loaded only when enabled.
     from kibernikto.ai.agent.addons.business.config import BUSINESS_SETTINGS
     from kibernikto.ai.agent.addons.herenow.config import HERENOW_SETTINGS
+    from kibernikto.ai.agent.addons.samokat.config import SAMOKAT_SETTINGS
     from kibernikto.ai.agent.addons.travel.config import TRAVEL_SETTINGS
     from kibernikto.ai.agent.addons.vkusvill.config import VKUSVILL_SETTINGS
 
     if BUSINESS_SETTINGS.ENABLED and BUSINESS_SETTINGS.DADATA_TOKEN is not None and not BUSINESS_SETTINGS.configured:
         logger.warning('Invalid AGENT_BUSINESS_DADATA_TOKEN; business expert is disabled')
 
-    if (VKUSVILL_SETTINGS.ENABLED or TRAVEL_SETTINGS.active or BUSINESS_SETTINGS.active
+    if (SAMOKAT_SETTINGS.ENABLED or VKUSVILL_SETTINGS.ENABLED or TRAVEL_SETTINGS.active or BUSINESS_SETTINGS.active
             or HERENOW_SETTINGS.active):
         from kibernikto.ai.agent.harness.delegation import CreditGatedSubAgents
 
         reaction = AgentReaction()
+        if SAMOKAT_SETTINGS.ENABLED:
+            from kibernikto.ai.agent.addons.samokat.agent import build_samokat_expert
+
+            experts.append(build_samokat_expert())
+            gated_names.append('samokat')
         if VKUSVILL_SETTINGS.ENABLED:
             from kibernikto.ai.agent.addons.vkusvill.agent import build_vkusvill_expert
 

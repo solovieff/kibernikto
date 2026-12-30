@@ -12,6 +12,7 @@ from aiogram.types import BotCommand, BufferedInputFile, ReplyParameters
 
 import kibernikto.telegram.bridge as _bridge_module
 from kibernikto.ai.speech import synthesize_speech
+from kibernikto.oauth import START_PREFIX, OAuthError, OAuthFlow
 from kibernikto.storage.singletons import chat_data
 from kibernikto.telegram.config import TELEGRAM_SETTINGS
 from kibernikto.telegram.utils.permissions import can_use_admin_commands_from_message
@@ -52,9 +53,25 @@ def help_text() -> str:
     return html.escape("\n".join(("Available commands:", *lines, ADMIN_HELP)), quote=False)
 
 
+def _private_user(message: types.Message) -> int | None:
+    user = message.from_user
+    if message.chat.type != ChatType.PRIVATE or not user or user.is_bot or message.chat.id != user.id:
+        return None
+    return user.id
+
+
 @commands_router.message(CommandStart())
-async def cmd_start(message: types.Message):
-    """Handle /start command."""
+async def cmd_start(message: types.Message, command: CommandObject | None = None, oauth: OAuthFlow | None = None) -> None:
+    if command and command.args and command.args.startswith(START_PREFIX):
+        if not (user_id := _private_user(message)) or not oauth:
+            return
+        try:
+            name = await oauth.confirm(user_id, command.args.removeprefix(START_PREFIX))
+        except OAuthError:
+            await message.answer('Подключение не удалось. Повторите запрос в чате.')
+            return
+        await message.answer(f'Подключено: {name}. Повторите запрос.')
+        return
     await message.answer(
         "Hello! I am Kibernikto, your AI-powered assistant.\n"
         "Use /help to see available commands."

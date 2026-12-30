@@ -38,9 +38,25 @@ podman image exists "$BOT" || die "Image $BOT not found: run with -b."
 mkdir -p "$DATA_DIR"
 chown 10001:10001 "$DATA_DIR"
 
+# Read only the publishing decision and port; never source a Podman env file.
+http_port=$(awk '
+    /^[[:space:]]*APP_OAUTH_PUBLIC_URL=/ { enabled = $0 ~ /=[^[:space:]]/ }
+    /^[[:space:]]*APP_OAUTH_PORT=/ { sub(/^[^=]*=/, ""); sub(/[[:space:]]+$/, ""); port = $0 }
+    END {
+        if (!enabled) exit
+        if (port == "") port = 8765
+        if (port !~ /^[0-9]+$/ || port + 0 < 1 || port + 0 > 65535) exit 1
+        print port + 0
+    }
+' "$ENV_FILE") || die 'Cannot read bot configuration or invalid APP_OAUTH_PORT.'
+http_args=()
+if [[ -n $http_port ]]; then
+    http_args=(-p "127.0.0.1:$http_port:$http_port" -e APP_OAUTH_HOST=0.0.0.0)
+fi
+
 # One poller per token: the old service is down before the replacement exists.
 systemctl stop "$BOT.service" 2>/dev/null || true
-podman create --replace --name "$BOT" --env-file "$ENV_FILE" -v "$DATA_DIR":/data:Z "$BOT"
+podman create --replace --name "$BOT" --env-file "$ENV_FILE" "${http_args[@]}" -v "$DATA_DIR":/data:Z "$BOT"
 podman generate systemd --name "$BOT" --restart-policy=always > "$UNIT"
 systemctl daemon-reload
 systemctl enable --now "$BOT.service"

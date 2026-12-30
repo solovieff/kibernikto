@@ -10,6 +10,8 @@ from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
 
+from kibernikto.oauth_http.server import oauth_server
+from kibernikto.telegram.oauth import get_oauth_flow
 from kibernikto.telegram.peer_hub import PeerHub
 from kibernikto.telegram.middleware.middleware_peer import PeerMiddleware
 
@@ -61,7 +63,8 @@ class TelegramApp:
             token=TELEGRAM_SETTINGS.BOT_KEY,
             default=DefaultBotProperties(parse_mode=ParseMode.HTML),
         )
-        dispatcher = Dispatcher(name=APP_SETTINGS.INSTANCE_NAME)
+        oauth = get_oauth_flow()
+        dispatcher = Dispatcher(name=APP_SETTINGS.INSTANCE_NAME, oauth=oauth)
         app = cls(bot, dispatcher)
 
         for mw in (ServiceMiddleware, ErrorsMiddleware, FirewallMiddleware, SubscriptionMiddleware):
@@ -97,6 +100,8 @@ class TelegramApp:
                     sticker_list=TELEGRAM_SETTINGS.STICKER_IDS,
                     bot=bot,
                 )
+
+            await lifespan.enter_async_context(oauth_server(flow=oauth, username=identity.username))
 
         dispatcher.startup.register(_on_startup)
 

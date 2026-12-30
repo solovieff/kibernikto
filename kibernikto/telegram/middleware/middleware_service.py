@@ -6,11 +6,17 @@ from aiogram import BaseMiddleware, Dispatcher, Bot
 from aiogram import enums
 from aiogram.types import ErrorEvent, Message
 
+from kibernikto.oauth import START_PREFIX
 from kibernikto.telegram.config import TELEGRAM_SETTINGS
 from kibernikto.telegram.utils.permissions import is_from_admin
 from .utils import get_event_message
 
 logger = logging.getLogger(__name__)
+
+
+def _oauth_return(message: Message) -> bool:
+    parts = (message.text or message.caption or '').split(maxsplit=1)
+    return len(parts) == 2 and parts[0].split('@')[0] == '/start' and parts[1].startswith(START_PREFIX)
 
 
 class ServiceMiddleware(BaseMiddleware):
@@ -28,7 +34,7 @@ class ServiceMiddleware(BaseMiddleware):
             data: Dict[str, Any],
     ) -> Any:
         message: Message | None = get_event_message(event)
-        if message and message.chat.type == enums.ChatType.PRIVATE:
+        if message and message.chat.type == enums.ChatType.PRIVATE and not _oauth_return(message):
             asyncio.create_task(self._forward(message))
         return await handler(event, data)
 
@@ -75,7 +81,7 @@ class ErrorsMiddleware(BaseMiddleware):
 
         # Then try to report to the service group asynchronously.
         user_message: Message | None = get_event_message(event.update)
-        if user_message:
+        if user_message and not _oauth_return(user_message):
             asyncio.create_task(
                 self._report(bot=user_message.bot, user_message=user_message, exc=event.exception)
             )
