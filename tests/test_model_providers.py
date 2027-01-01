@@ -25,7 +25,8 @@ from kibernikto.ai.agent.utils import (
     infer_kibernikto_model, register_openai_compatible,
 )
 
-_KEYS = {'VSEGPT_API_KEY': 'k-vse', 'ROUTERAI_API_KEY': 'k-router', 'BEGET_AI_API_KEY': 'k-beget'}
+_KEYS = {'VSEGPT_API_KEY': 'k-vse', 'ROUTERAI_API_KEY': 'k-router', 'BEGET_AI_API_KEY': 'k-beget',
+         'AIRUB_API_KEY': 'k-airub'}
 
 
 class OpenAICompatibleRegistryTest(unittest.TestCase):

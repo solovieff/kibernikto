@@ -34,6 +34,7 @@ OPENAI_COMPATIBLE_PROVIDERS: dict[str, OpenAICompatibleSpec] = {
     "vsegpt": OpenAICompatibleSpec("https://api.vsegpt.ru:7090/v1", "VSEGPT_API_KEY"),
     "routerai": OpenAICompatibleSpec("https://routerai.ru/api/v1", "ROUTERAI_API_KEY", image_api="chat"),
     "beget": OpenAICompatibleSpec("https://api-llm.beget.com/v1/", "BEGET_AI_API_KEY"),
+    "airub": OpenAICompatibleSpec("https://api.airub.ru/v1", "AIRUB_API_KEY"),
 }
 
 

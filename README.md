@@ -41,8 +41,8 @@ kibernikto --env_file_path=/path/to/kibernikto.env --multi-agent # with local ex
 ```
 
 Models are provider-prefixed: `openrouter:vendor/model`, OpenAI-compatible gateways
-(`vsegpt:`, `routerai:`, `beget:` — key in `VSEGPT_API_KEY`, `ROUTERAI_API_KEY`, `BEGET_AI_API_KEY`)
-or any [pydantic-ai model string](https://ai.pydantic.dev/models/overview/). A new gateway is one
+(`vsegpt:`, `routerai:`, `beget:`, `airub:` — key in `VSEGPT_API_KEY`, `ROUTERAI_API_KEY`, `BEGET_AI_API_KEY`,
+`AIRUB_API_KEY`) or any [pydantic-ai model string](https://ai.pydantic.dev/models/overview/). A new gateway is one
 `OPENAI_COMPATIBLE_PROVIDERS` entry in `kibernikto/ai/agent/utils.py`.
 
 ### Voice replies
