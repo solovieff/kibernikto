@@ -70,7 +70,7 @@ class BotCommandsTests(unittest.IsolatedAsyncioTestCase):
         message = _message()
         with (patch.object(commands.TELEGRAM_SETTINGS, 'ADMIN_COMMANDS_ALLOWED', True),
               patch.object(commands.TELEGRAM_SETTINGS, 'MASTER_ID', 111)):
-            for args in (None, '  ', '--test'):
+            for args in (None, '  ', '--test', '—test', '–test'):
                 message.answer.reset_mock()
                 await commands.cmd_announcement(message, SimpleNamespace(args=args))
                 message.answer.assert_awaited_once_with(f'Usage: {commands.ANNOUNCEMENT_USAGE}', parse_mode=None)
@@ -86,9 +86,10 @@ class BotCommandsTests(unittest.IsolatedAsyncioTestCase):
         with (patch.object(commands.TELEGRAM_SETTINGS, 'ADMIN_COMMANDS_ALLOWED', True),
               patch.object(commands.TELEGRAM_SETTINGS, 'MASTER_ID', 111),
               patch.object(commands._bridge_module, 'get_telegram_bridge') as get_bridge):
-            await commands.cmd_announcement(message, SimpleNamespace(args='--all Secret'))
-
-        message.answer.assert_awaited_once_with(f'Usage: {commands.ANNOUNCEMENT_USAGE}', parse_mode=None)
+            for args in ('--all Secret', '—tset Secret', '–testx Secret'):
+                message.answer.reset_mock()
+                await commands.cmd_announcement(message, SimpleNamespace(args=args))
+                message.answer.assert_awaited_once_with(f'Usage: {commands.ANNOUNCEMENT_USAGE}', parse_mode=None)
         message.bot.send_message.assert_not_awaited()
         get_bridge.assert_not_called()
 
@@ -106,6 +107,15 @@ class BotCommandsTests(unittest.IsolatedAsyncioTestCase):
         get_bridge.assert_called_once_with()
         self.assertIn('mode=test agent=test-agent chat=999', '\n'.join(logs.output))
         self.assertNotIn('Preview', '\n'.join(logs.output))
+
+    async def test_announcement_smart_dashes_only_preview(self) -> None:
+        bridge = SimpleNamespace(agent=SimpleNamespace(name='test-agent'))
+        with (patch.multiple(commands.TELEGRAM_SETTINGS, ADMIN_COMMANDS_ALLOWED=True, MASTER_ID=111),
+              patch.object(commands._bridge_module, 'get_telegram_bridge', return_value=bridge)):
+            for flag in ('—test', '–test'):
+                message = _message()
+                await commands.cmd_announcement(message, SimpleNamespace(args=f'{flag}\nПривет — всем!'))
+                message.bot.send_message.assert_awaited_once_with(chat_id=999, text='Привет — всем!', parse_mode=None)
 
     async def test_announcement_without_history_does_not_send_to_anyone(self) -> None:
         message = _message()

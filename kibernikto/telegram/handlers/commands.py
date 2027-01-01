@@ -129,10 +129,10 @@ async def cmd_announcement(message: types.Message, command: CommandObject) -> No
         return
     text = (command.args or "").strip()
     args = text.split(maxsplit=1)
-    test_mode = args[:1] == ["--test"]
+    test_mode = bool(args) and args[0] in ("--test", "—test", "–test")
     if test_mode:
         text = args[1] if len(args) == 2 else ""
-    if not text or (not test_mode and text.startswith("-")):
+    if not text or (not test_mode and text.startswith(("-", "—", "–"))):
         await message.answer(f"Usage: {ANNOUNCEMENT_USAGE}", parse_mode=None)
         return
     if len(text) > TELEGRAM_SETTINGS.MAX_MESSAGE_LENGTH:
